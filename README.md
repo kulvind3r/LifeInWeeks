@@ -1,5 +1,7 @@
 # Life in Weeks
 
+Access it here https://kulvind3r.github.io/LifeInWeeks/
+
 Tim Urban published an essay that makes you think about limited time given to you on earth and how you are using it.
 
 [Wait But Why essay, “Your Life in Weeks”](https://waitbutwhy.com/2014/05/life-weeks.html).
