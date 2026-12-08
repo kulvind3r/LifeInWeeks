@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Create a personal life in weeks calendar for print or wallpaper.">
+  <title>Life in Weeks</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="lifeApp">
+  <header>
+    <p class="eyebrow">A finite life, visibly held</p>
+    <h1>Life in Weeks</h1>
+    <p>Make a personal calendar for your wall, desk, or screen.</p>
+  </header>
+  <div class="workspace">
+    <section class="controls" aria-label="Calendar settings">
+      <div class="panel calendar-settings">
+        <h2>Your calendar</h2>
+        <div class="calendar-inputs">
+          <label>Date of birth<input id="birthDate" type="date" required></label>
+          <label>Life expectancy<input id="lifeExpectancy" type="number" min="1" max="125" value="90" inputmode="numeric"></label>
+          <label>Title<input id="calendarTitle" type="text" maxlength="80" value="My life in weeks"></label>
+          <label class="quote-input"><span>Quote</span><span class="optional">Optional</span><textarea id="calendarQuote" maxlength="180" rows="2" placeholder="The days are long, but the years are short."></textarea></label>
+        </div>
+      </div>
+      <div class="panel colour-settings">
+        <h2>Colours</h2>
+        <div class="colour-inputs">
+          <label>Title<input id="titleColor" type="color" value="#f3f0e8"></label>
+          <label>Quote<input id="quoteColor" type="color" value="#abb5c7"></label>
+          <label>Filled<input id="filledColor" type="color" value="#78c6c0"></label>
+          <label>Empty<input id="emptyColor" type="color" value="#314054"></label>
+          <label>Current<input id="currentColor" type="color" value="#ef5555"></label>
+          <label>Markers<input id="markerColor" type="color" value="#d8e0e9"></label>
+        </div>
+      </div>
+    </section>
+    <div class="tabs" role="tablist" aria-label="Calendar output">
+      <button id="gridTab" class="tab is-active" role="tab" aria-selected="true" aria-controls="gridPanel">Grid and PDF</button>
+      <button id="wallpaperTab" class="tab" role="tab" aria-selected="false" aria-controls="wallpaperPanel">Wallpaper generator</button>
+    </div>
+    <section id="gridPanel" class="tab-panel preview-area" role="tabpanel" aria-labelledby="gridTab">
+      <div class="export-actions">
+        <button class="button primary" id="downloadA4">Download A4 PDF</button>
+        <button class="button" id="downloadA5">Download two A5 calendars PDF</button>
+        <p class="helper">The A5 download uses one A4 landscape sheet with two A5 portrait copies. Cut down the centre.</p>
+      </div>
+      <div class="calendar-frame"><div id="calendarCard" class="calendar-card"></div></div>
+    </section>
+    <section id="wallpaperPanel" class="tab-panel wallpaper-panel" role="tabpanel" aria-labelledby="wallpaperTab" hidden>
+      <div class="wallpaper-actions">
+        <label class="upload">Choose wallpaper<input id="wallpaperInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <p class="helper" id="wallpaperStatus">Upload a portrait or landscape image.</p>
+        <button class="button primary" id="downloadWallpaper" disabled>Download wallpaper image</button>
+      </div>
+      <div class="wallpaper-stage hidden" id="wallpaperStage">
+        <div class="wallpaper-canvas" id="wallpaperCanvas">
+          <img id="wallpaperPreview" alt="Wallpaper preview">
+          <div class="overlay" id="calendarOverlay"><canvas id="overlayCalendar" aria-label="Life calendar wallpaper preview"></canvas></div>
+        </div>
+        <p class="stage-help">Drag the calendar to position it.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
