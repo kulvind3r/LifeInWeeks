@@ -177,7 +177,7 @@
   async function setWallpaper(blob, persist) {
     const image = await readImage(blob);
     const orientation = image.naturalWidth >= image.naturalHeight ? 'landscape' : 'portrait';
-    wallpaper = { image, orientation };
+    wallpaper = { image, orientation, type: blob.type || 'image/jpeg' };
     ui.wallpaperPreview.src = URL.createObjectURL(blob);
     ui.wallpaperPreview.onload = () => window.requestAnimationFrame(() => {
       syncWallpaperCanvas();
@@ -392,10 +392,17 @@
       cornerRadius: calendarRect.width * scale * .045,
       topPaddingRatio: .03
     });
-    const link = document.createElement('a');
-    link.download = 'life-in-weeks-wallpaper.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    const type = ['image/jpeg', 'image/png', 'image/webp'].includes(wallpaper.type) ? wallpaper.type : 'image/jpeg';
+    canvas.toBlob((blob) => {
+      if (!blob) return toast('The wallpaper image could not be created.');
+      const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const source = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = `life-in-weeks-wallpaper.${extension}`;
+      link.href = source;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(source), 1000);
+    }, type, .92);
   }
 
   function constrainOverlay() {
