@@ -58,13 +58,14 @@
         <label class="upload">Choose wallpaper<input id="wallpaperInput" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <p class="helper" id="wallpaperStatus">Upload a portrait or landscape image.</p>
         <button class="button primary" id="downloadWallpaper" disabled>Download wallpaper image</button>
+        <button class="button" id="resetCalendar" disabled>Reset calendar position</button>
       </div>
       <div class="wallpaper-stage hidden" id="wallpaperStage">
         <div class="wallpaper-canvas" id="wallpaperCanvas">
           <img id="wallpaperPreview" alt="Wallpaper preview">
           <div class="overlay" id="calendarOverlay"><canvas id="overlayCalendar" aria-label="Life calendar wallpaper preview"></canvas></div>
         </div>
-        <p class="stage-help">Drag the calendar to position it.</p>
+        <p class="stage-help">Drag the calendar to position it, or use the arrow keys (hold Shift for larger steps).</p>
       </div>
     </section>
   </div>

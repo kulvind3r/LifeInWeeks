@@ -186,6 +186,7 @@
     });
     ui.stage.classList.remove('hidden');
     ui.downloadWallpaper.disabled = false;
+    ui.resetCalendar.disabled = false;
     ui.wallpaperStatus.textContent = `${orientation[0].toUpperCase()}${orientation.slice(1)} image ready. It is saved in this browser.`;
     if (persist) await saveWallpaper(orientation, blob);
     saveState();
@@ -461,6 +462,41 @@
     ui.overlay.style.top = `${top / canvas.height * 100}%`;
   }
 
+  function nudgeOverlay(deltaX, deltaY) {
+    if (!wallpaper || ui.stage.classList.contains('hidden')) return;
+    const canvas = ui.canvas.getBoundingClientRect();
+    const overlay = ui.overlay.getBoundingClientRect();
+    if (!canvas.width || !canvas.height || !overlay.width || !overlay.height) return;
+    const left = Math.max(0, Math.min(canvas.width - overlay.width, overlay.left - canvas.left + deltaX));
+    const top = Math.max(0, Math.min(canvas.height - overlay.height, overlay.top - canvas.top + deltaY));
+    ui.overlay.style.left = `${left / canvas.width * 100}%`;
+    ui.overlay.style.top = `${top / canvas.height * 100}%`;
+    saveState();
+  }
+
+  function centerOverlay() {
+    if (!wallpaper || ui.stage.classList.contains('hidden')) return;
+    const canvas = ui.canvas.getBoundingClientRect();
+    const overlay = ui.overlay.getBoundingClientRect();
+    if (!canvas.width || !canvas.height || !overlay.width || !overlay.height) return;
+    ui.overlay.style.left = `${(canvas.width - overlay.width) / canvas.width * 50}%`;
+    ui.overlay.style.top = `${(canvas.height - overlay.height) / canvas.height * 50}%`;
+    saveState();
+  }
+
+  function handleOverlayKeydown(event) {
+    if (!wallpaper || ui.wallpaperPanel.hidden) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+    const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 10 : 2;
+    nudgeOverlay(direction[0] * step, direction[1] * step);
+  }
+
   function stopDrag() { if (pointer) { pointer = null; saveState(); } }
 
   function selectTab(event) {
@@ -496,7 +532,7 @@
       app: document.getElementById('lifeApp'), card: document.getElementById('calendarCard'), overlayCalendar: document.getElementById('overlayCalendar'),
       stage: document.getElementById('wallpaperStage'), canvas: document.getElementById('wallpaperCanvas'),
       wallpaperPreview: document.getElementById('wallpaperPreview'), overlay: document.getElementById('calendarOverlay'), wallpaperStatus: document.getElementById('wallpaperStatus'),
-      downloadWallpaper: document.getElementById('downloadWallpaper'), toast: document.getElementById('toast'), gridTab: document.getElementById('gridTab'),
+      downloadWallpaper: document.getElementById('downloadWallpaper'), resetCalendar: document.getElementById('resetCalendar'), toast: document.getElementById('toast'), gridTab: document.getElementById('gridTab'),
       wallpaperTab: document.getElementById('wallpaperTab'), gridPanel: document.getElementById('gridPanel'), wallpaperPanel: document.getElementById('wallpaperPanel')
     });
     fields.forEach((name) => { ui[name] = document.getElementById(name); });
@@ -507,6 +543,8 @@
     document.getElementById('downloadA4').addEventListener('click', () => downloadPdf(true));
     document.getElementById('downloadA5').addEventListener('click', () => downloadPdf(false));
     ui.downloadWallpaper.addEventListener('click', downloadWallpaper);
+    ui.resetCalendar.addEventListener('click', centerOverlay);
+    document.addEventListener('keydown', handleOverlayKeydown);
     ui.gridTab.addEventListener('click', selectTab);
     ui.wallpaperTab.addEventListener('click', selectTab);
     ui.stage.addEventListener('pointerdown', startDrag);
