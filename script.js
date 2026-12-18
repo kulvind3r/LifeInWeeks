@@ -11,6 +11,7 @@
   const ui = {};
   let wallpaper;
   let pointer;
+  let calendarSize = 'full';
 
   function loadState() {
     try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { return {}; }
@@ -21,7 +22,7 @@
   }
 
   function saveState() {
-    const state = { overlay: overlayState(), wallpaperOrientation: wallpaper?.orientation || loadState().wallpaperOrientation };
+    const state = { overlay: overlayState(), wallpaperOrientation: wallpaper?.orientation || loadState().wallpaperOrientation, calendarSize };
     fields.forEach((name) => { state[name] = ui[name].value; });
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state)); } catch { toast('Browser storage is full. Settings were not saved.'); }
   }
@@ -29,7 +30,21 @@
   function restoreState() {
     const state = loadState();
     fields.forEach((name) => { ui[name].value = state[name] || DEFAULT_COLORS[name] || (name === 'lifeExpectancy' ? '90' : name === 'calendarTitle' ? 'My life in weeks' : ''); });
+    calendarSize = state.calendarSize === 'small' ? 'small' : 'full';
+    updateCalendarSizeButtons();
     Object.assign(ui.overlay.style, state.overlay || {});
+  }
+
+  function calendarStyle() {
+    return calendarSize === 'small' ? 'small' : 'full';
+  }
+
+  function updateCalendarSizeButtons() {
+    [['full', ui.calendarSizeFull], ['small', ui.calendarSizeSmall]].forEach(([size, button]) => {
+      const isActive = calendarSize === size;
+      button.classList.toggle('is-active', isActive);
+      button.setAttribute('aria-pressed', String(isActive));
+    });
   }
 
   function settings() {
@@ -127,10 +142,14 @@
     const draft = document.createElement('canvas');
     const draftContext = draft.getContext('2d');
     const box = { x: 0, y: 0, width: previewWidth, background: 'rgba(0,0,0,.55)', cornerRadius: previewWidth * .045, topPaddingRatio: .03 };
-    const previewHeight = Math.ceil(drawCalendar(draftContext, config, box));
+    const previewHeight = Math.ceil(drawWallpaperCalendar(draftContext, config, box));
     ui.overlayCalendar.width = previewWidth;
     ui.overlayCalendar.height = previewHeight;
-    drawCalendar(ui.overlayCalendar.getContext('2d'), config, box);
+    drawWallpaperCalendar(ui.overlayCalendar.getContext('2d'), config, box);
+  }
+
+  function drawWallpaperCalendar(context, config, box) {
+    return calendarStyle() === 'small' ? drawSmallCalendar(context, config, box) : drawCalendar(context, config, box);
   }
 
   function imageDatabase() {
@@ -283,6 +302,137 @@
     return calendarHeight;
   }
 
+  function drawSmallCalendar(context, config, box) {
+    const color = config.colors;
+    const data = metrics(config);
+    const width = box.width;
+    const centerX = box.x + width / 2;
+    const padding = width * (box.paddingRatio ?? .05);
+    const topPadding = width * (box.topPaddingRatio ?? .03);
+    const bottomPadding = width * .045;
+    const titleSize = width * (box.titleRatio || .052);
+    const statSize = width * (box.statRatio || .032);
+    const quoteSize = Math.max(8, titleSize * .42);
+    const weekLabelSize = Math.max(8, width * .013);
+    const yearLabelSize = Math.max(8, width * .013);
+    const totalYears = config.expectancy;
+    const completedYears = Math.min(totalYears, Math.floor(data.completedWeeks / WEEKS_PER_YEAR));
+    const currentYear = Math.min(totalYears - 1, Math.floor(data.currentWeek / WEEKS_PER_YEAR));
+    const rowCount = Math.min(5, totalYears);
+    let startYear = Math.max(0, currentYear - 2);
+    startYear = Math.max(0, Math.min(startYear, totalYears - rowCount));
+    const displayedYears = [];
+    for (let i = 0; i < rowCount; i += 1) displayedYears.push(startYear + i);
+    const yearGutter = width * .045;
+    const gridLeft = box.x + padding + yearGutter;
+    const gridWidth = width - padding * 2 - yearGutter;
+    const columnCount = 26;
+    const columnGap = Math.max(1, width * .0022);
+    const rowGap = Math.max(1, width * .0022);
+    const cellWidth = (gridWidth - columnGap * (columnCount - 1)) / columnCount;
+    const cellHeight = cellWidth * .92;
+    const gridHeight = rowCount * cellHeight + (rowCount - 1) * rowGap;
+    const titleTop = box.y + topPadding;
+    const textGap = titleSize * .7;
+    let cursorTop = titleTop + titleSize + textGap;
+    const quoteTop = cursorTop;
+    if (config.quote) cursorTop += quoteSize + textGap;
+    const statsTop = cursorTop;
+    const markerGap = width * .016;
+    const weekLabelTop = statsTop + statSize + markerGap;
+    const gridTop = weekLabelTop + weekLabelSize + markerGap;
+    const footerTop = gridTop + gridHeight + width * .045;
+    const calendarHeight = footerTop + statSize + bottomPadding - box.y;
+
+    context.fillStyle = box.background || 'rgba(6,12,23,.84)';
+    if (box.cornerRadius) {
+      const radius = Math.min(box.cornerRadius, width / 2, calendarHeight / 2);
+      context.beginPath();
+      context.roundRect(box.x, box.y, width, calendarHeight, radius);
+      context.fill();
+    } else {
+      context.fillRect(box.x, box.y, width, calendarHeight);
+    }
+
+    context.textBaseline = 'top';
+    context.textAlign = 'center';
+    context.fillStyle = color.titleColor;
+    context.font = `700 ${titleSize}px Roboto, Arial, sans-serif`;
+    context.fillText(config.title, centerX, titleTop);
+    if (config.quote) {
+      context.fillStyle = color.quoteColor;
+      context.font = `${quoteSize}px Roboto, Arial, sans-serif`;
+      context.fillText(`“${config.quote}”`, centerX, quoteTop, width - padding * 2);
+    }
+
+    const finishedPercent = data.totalWeeks ? Math.min(100, Math.max(0, data.completedWeeks / data.totalWeeks * 100)) : 0;
+    const passedYearsLabel = completedYears > 0 ? `0-${completedYears - 1} yrs` : '0 yrs';
+    const remainingYears = Math.max(0, totalYears - completedYears);
+    const remainingYearsLabel = remainingYears > 0 ? `${completedYears + 1}-${totalYears} yrs` : '0 yrs';
+    const drawStatLine = (leftText, rightText, top) => {
+      context.font = `500 ${statSize}px Roboto, Arial, sans-serif`;
+      context.fillStyle = color.titleColor;
+      context.textAlign = 'left';
+      const gap = statSize * .9;
+      const leftWidth = context.measureText(leftText).width;
+      const rightWidth = context.measureText(rightText).width;
+      const startX = centerX - (leftWidth + gap + rightWidth) / 2;
+      context.fillText(leftText, startX, top);
+      context.fillText(rightText, startX + leftWidth + gap, top);
+    };
+
+    drawStatLine(passedYearsLabel, `${finishedPercent.toFixed(1)}% Finished`, statsTop);
+
+    context.fillStyle = color.markerColor;
+    context.font = `${weekLabelSize}px monospace`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    for (let week = 8; week <= 48; week += 8) {
+      const column = Math.floor((week - 1) / 2);
+      const x = gridLeft + column * (cellWidth + columnGap) + cellWidth / 2;
+      context.fillText(String(week), x, weekLabelTop + weekLabelSize / 2);
+    }
+
+    context.font = `${yearLabelSize}px monospace`;
+    context.textAlign = 'right';
+    context.textBaseline = 'middle';
+    displayedYears.forEach((year, row) => {
+      const y = gridTop + row * (cellHeight + rowGap) + cellHeight / 2;
+      context.fillText(String(year), gridLeft - width * .008, y);
+    });
+
+    displayedYears.forEach((year, row) => {
+      const y = gridTop + row * (cellHeight + rowGap);
+      for (let column = 0; column < columnCount; column += 1) {
+        const startIndex = year * WEEKS_PER_YEAR + column * 2;
+        const endIndex = startIndex + 1;
+        const isCurrent = data.currentWeek < data.totalWeeks && data.currentWeek >= startIndex && data.currentWeek <= endIndex;
+        context.fillStyle = isCurrent ? color.currentColor : endIndex < data.completedWeeks ? color.filledColor : color.emptyColor;
+        context.fillRect(gridLeft + column * (cellWidth + columnGap), y, cellWidth, cellHeight);
+      }
+    });
+
+    context.globalAlpha = .55;
+    context.strokeStyle = color.markerColor;
+    context.lineWidth = Math.max(1, cellWidth * .06);
+    for (let week = 8; week <= 48; week += 8) {
+      const column = Math.floor((week - 1) / 2);
+      const x = gridLeft + column * (cellWidth + columnGap) + cellWidth + columnGap / 2;
+      context.beginPath();
+      context.moveTo(x, gridTop);
+      context.lineTo(x, gridTop + gridHeight);
+      context.stroke();
+    }
+    context.globalAlpha = 1;
+
+    context.textBaseline = 'top';
+    context.textAlign = 'center';
+    drawStatLine(remainingYearsLabel, `${data.lifeLeftPercent.toFixed(1)}% Left`, footerTop);
+
+    context.textBaseline = 'alphabetic';
+    return calendarHeight;
+  }
+
   function readablePrintColor(color, fallback) {
     const red = Number.parseInt(color.slice(1, 3), 16);
     const green = Number.parseInt(color.slice(3, 5), 16);
@@ -385,7 +535,7 @@
     const imageRect = ui.wallpaperPreview.getBoundingClientRect();
     const calendarRect = ui.overlay.getBoundingClientRect();
     const scale = canvas.width / imageRect.width;
-    drawCalendar(context, config, {
+    drawWallpaperCalendar(context, config, {
       x: (calendarRect.left - imageRect.left) * scale,
       y: (calendarRect.top - imageRect.top) * scale,
       width: calendarRect.width * scale,
@@ -497,6 +647,33 @@
     nudgeOverlay(direction[0] * step, direction[1] * step);
   }
 
+  function updateCalendarSize(size) {
+    if (calendarSize === size) return;
+    const hasWallpaper = wallpaper && !ui.stage.classList.contains('hidden');
+    let centerX = 0;
+    let centerY = 0;
+    if (hasWallpaper) {
+      const canvas = ui.canvas.getBoundingClientRect();
+      const overlay = ui.overlay.getBoundingClientRect();
+      centerX = overlay.left + overlay.width / 2 - canvas.left;
+      centerY = overlay.top + overlay.height / 2 - canvas.top;
+    }
+    calendarSize = size === 'small' ? 'small' : 'full';
+    updateCalendarSizeButtons();
+    render();
+    if (!hasWallpaper) return;
+    window.requestAnimationFrame(() => {
+      const canvas = ui.canvas.getBoundingClientRect();
+      const overlay = ui.overlay.getBoundingClientRect();
+      if (!canvas.width || !canvas.height || !overlay.width || !overlay.height) return;
+      const left = Math.max(0, Math.min(canvas.width - overlay.width, centerX - overlay.width / 2));
+      const top = Math.max(0, Math.min(canvas.height - overlay.height, centerY - overlay.height / 2));
+      ui.overlay.style.left = `${left / canvas.width * 100}%`;
+      ui.overlay.style.top = `${top / canvas.height * 100}%`;
+      saveState();
+    });
+  }
+
   function stopDrag() { if (pointer) { pointer = null; saveState(); } }
 
   function selectTab(event) {
@@ -532,7 +709,7 @@
       app: document.getElementById('lifeApp'), card: document.getElementById('calendarCard'), overlayCalendar: document.getElementById('overlayCalendar'),
       stage: document.getElementById('wallpaperStage'), canvas: document.getElementById('wallpaperCanvas'),
       wallpaperPreview: document.getElementById('wallpaperPreview'), overlay: document.getElementById('calendarOverlay'), wallpaperStatus: document.getElementById('wallpaperStatus'),
-      downloadWallpaper: document.getElementById('downloadWallpaper'), resetCalendar: document.getElementById('resetCalendar'), toast: document.getElementById('toast'), gridTab: document.getElementById('gridTab'),
+      downloadWallpaper: document.getElementById('downloadWallpaper'), resetCalendar: document.getElementById('resetCalendar'), calendarSizeFull: document.getElementById('calendarSizeFull'), calendarSizeSmall: document.getElementById('calendarSizeSmall'), toast: document.getElementById('toast'), gridTab: document.getElementById('gridTab'),
       wallpaperTab: document.getElementById('wallpaperTab'), gridPanel: document.getElementById('gridPanel'), wallpaperPanel: document.getElementById('wallpaperPanel')
     });
     fields.forEach((name) => { ui[name] = document.getElementById(name); });
@@ -544,6 +721,8 @@
     document.getElementById('downloadA5').addEventListener('click', () => downloadPdf(false));
     ui.downloadWallpaper.addEventListener('click', downloadWallpaper);
     ui.resetCalendar.addEventListener('click', centerOverlay);
+    ui.calendarSizeFull.addEventListener('click', () => updateCalendarSize('full'));
+    ui.calendarSizeSmall.addEventListener('click', () => updateCalendarSize('small'));
     document.addEventListener('keydown', handleOverlayKeydown);
     ui.gridTab.addEventListener('click', selectTab);
     ui.wallpaperTab.addEventListener('click', selectTab);
